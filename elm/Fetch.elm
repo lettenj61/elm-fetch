@@ -73,6 +73,8 @@ type alias Response =
     , statusText : String
     , headers : List ( String, String )
     , body : String
+    , url : String
+    , redirected : Bool
     }
 
 
@@ -258,11 +260,21 @@ resultDecoder =
 
 responseDecoder : Decode.Decoder Response
 responseDecoder =
-    Decode.map4 Response
+    Decode.map6 Response
         (Decode.field "status" Decode.int)
         (Decode.field "statusText" Decode.string)
         (Decode.field "headers" (Decode.list (Decode.map2 Tuple.pair (Decode.index 0 Decode.string) (Decode.index 1 Decode.string))))
         (Decode.field "body" Decode.string)
+        (optionalField "url" Decode.string "")
+        (optionalField "redirected" Decode.bool False)
+
+
+optionalField : String -> Decode.Decoder a -> a -> Decode.Decoder a
+optionalField name decoder fallback =
+    Decode.oneOf
+        [ Decode.field name decoder
+        , Decode.succeed fallback
+        ]
 
 
 errorDecoder : Decode.Decoder Error

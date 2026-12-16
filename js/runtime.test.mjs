@@ -31,6 +31,8 @@ function okResponse({ status = 200, statusText = "OK", text = "{}", bytes = new 
   return {
     status,
     statusText,
+    url: "https://example.test/api/user",
+    redirected: false,
     headers: new Headers({ "Content-Type": "application/json" }),
     text: async () => text,
     arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
@@ -46,6 +48,8 @@ test("basic: response envelope shape and tag echo", async () => {
   assert.equal(sent[0].tag, "basic");
   assert.equal(sent[0].status, 200);
   assert.equal(sent[0].body, "{\"name\":\"Elm\"}");
+  assert.equal(sent[0].url, "https://example.test/api/user");
+  assert.equal(sent[0].redirected, false);
   assert.deepEqual(sent[0].headers, [["content-type", "application/json"]]);
 });
 
@@ -69,6 +73,13 @@ test("bytes: base64 request body is decoded and the response body is encoded", a
   assert.deepEqual(Array.from(seen.body), [0, 1, 2, 250, 251, 255]);
   assert.equal(seen.credentials, "omit");
   assert.equal(sent[0].body, Buffer.from(responseBytes).toString("base64"));
+});
+
+test("metadata: a redirected response reports the final url and the redirected flag", async () => {
+  const { send, sent } = harness(async () => ({ ...okResponse(), url: "https://example.test/final", redirected: true }));
+  await send(fixture("request-basic.json"));
+  assert.equal(sent[0].url, "https://example.test/final");
+  assert.equal(sent[0].redirected, true);
 });
 
 test("legacy: an envelope without v or the new fields still runs with browser defaults", async () => {
