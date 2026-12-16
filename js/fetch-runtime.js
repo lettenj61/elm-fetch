@@ -50,6 +50,8 @@ export function attachFetch(app) {
         }
       } else if (msg.body.kind === "bytes") {
         init.body = base64ToBytes(msg.body.base64);
+      } else if (msg.body.kind === "form") {
+        init.body = new URLSearchParams(msg.body.fields);
       }
       if (
         init.body !== undefined &&

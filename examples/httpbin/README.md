@@ -23,7 +23,7 @@ The page needs network access to `https://httpbin.org`; the base URL field at th
 ## What it covers
 
 - GET with query parameters and a custom header (`/get`)
-- POST and PUT with JSON bodies, POST with a text body, DELETE (`/post`, `/put`, `/delete`)
+- POST and PUT with JSON bodies, POST with a text body, POST with a urlencoded form body, DELETE (`/post`, `/put`, `/delete`)
 - HTTP error statuses as ordinary responses (`/status/404`, `/status/500`)
 - Timeout against a slow endpoint (`/delay/3` with a 1000 ms timeout)
 - Manual cancellation of an in-flight request (`/delay/5`, plus cancel-all)
@@ -36,4 +36,4 @@ Each run reports its status line or error kind, response headers and body, and e
 
 ## What it deliberately does not fake
 
-The bottom of the page lists scenarios the current API cannot express, each with the missing piece: mode / referrer policy fields, form bodies, streaming responses, and real `Bytes` values on the Elm side. That list is the input for the next design round. Cross-origin cookies left the list in v0.3 step 1: `credentials` is now a Request field, although httpbin.org's CORS headers still do not allow a credentialed cross-origin demonstration from a browser.
+The bottom of the page lists scenarios the current API cannot express, each with the missing piece: mode / referrer policy fields, multipart form bodies with file parts, streaming responses, and real `Bytes` values on the Elm side. That list is the input for the next design round. Cross-origin cookies left the list in v0.3 step 1: `credentials` is now a Request field, although httpbin.org's CORS headers still do not allow a credentialed cross-origin demonstration from a browser.

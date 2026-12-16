@@ -51,6 +51,16 @@ suite =
                             , tag = Encode.string "post-json"
                         }
                         |> Expect.equal "{\"kind\":\"request\",\"v\":1,\"id\":2,\"tag\":\"post-json\",\"method\":\"POST\",\"url\":\"https://example.test/api/items\",\"headers\":[[\"Accept\",\"application/json\"]],\"body\":{\"kind\":\"json\",\"json\":{\"name\":\"elm\",\"count\":1}},\"responseType\":\"text\",\"timeoutMs\":null,\"credentials\":\"include\",\"cache\":\"no-store\",\"redirect\":\"manual\"}"
+            , test "form: a urlencoded body encodes its fields as pairs" <|
+                \_ ->
+                    encodedString 5
+                        { baseRequest
+                            | method = "POST"
+                            , url = "https://example.test/api/form"
+                            , body = Fetch.UrlEncodedBody [ ( "name", "elm" ), ( "kind", "demo app" ) ]
+                            , tag = Encode.string "form"
+                        }
+                        |> Expect.equal "{\"kind\":\"request\",\"v\":1,\"id\":5,\"tag\":\"form\",\"method\":\"POST\",\"url\":\"https://example.test/api/form\",\"headers\":[[\"Accept\",\"application/json\"]],\"body\":{\"kind\":\"form\",\"fields\":[[\"name\",\"elm\"],[\"kind\",\"demo app\"]]},\"responseType\":\"json\",\"timeoutMs\":5000,\"credentials\":\"same-origin\",\"cache\":\"default\",\"redirect\":\"follow\"}"
             , test "bytes: a base64 body and every cache mode name" <|
                 \_ ->
                     let

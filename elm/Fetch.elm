@@ -52,6 +52,7 @@ type Body
     | TextBody String
     | JsonBody Encode.Value
     | Base64Body String
+    | UrlEncodedBody (List ( String, String ))
 
 
 type alias Request =
@@ -159,6 +160,12 @@ encodeBody body =
             Encode.object
                 [ ( "kind", Encode.string "bytes" )
                 , ( "base64", Encode.string base64 )
+                ]
+
+        UrlEncodedBody fields ->
+            Encode.object
+                [ ( "kind", Encode.string "form" )
+                , ( "fields", Encode.list encodeHeader fields )
                 ]
 
 

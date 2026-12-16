@@ -82,6 +82,15 @@ test("metadata: a redirected response reports the final url and the redirected f
   assert.equal(sent[0].redirected, true);
 });
 
+test("form: fields become a URLSearchParams body", async () => {
+  let seen;
+  const { send, sent } = harness(async (url, init) => { seen = init; return okResponse(); });
+  await send(fixture("request-form.json"));
+  assert.equal(sent[0].outcome, "response");
+  assert.ok(seen.body instanceof URLSearchParams);
+  assert.equal(seen.body.toString(), "name=elm&kind=demo+app");
+});
+
 test("legacy: an envelope without v or the new fields still runs with browser defaults", async () => {
   let seen;
   const { send, sent } = harness(async (url, init) => { seen = init; return okResponse(); });

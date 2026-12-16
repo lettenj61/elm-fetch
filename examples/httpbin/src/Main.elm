@@ -224,6 +224,17 @@ scenarios =
       , note = "The browser decodes gzip before fetch sees the body; nothing to do in Elm."
       , request = \base -> { baseRequest | url = base ++ "/gzip" }
       }
+    , { key = "form"
+      , title = "POST /post — urlencoded form body"
+      , note = "UrlEncodedBody fields are sent as application/x-www-form-urlencoded; httpbin echoes them under form."
+      , request =
+            \base ->
+                { baseRequest
+                    | method = "POST"
+                    , url = base ++ "/post"
+                    , body = Fetch.UrlEncodedBody [ ( "name", "elm" ), ( "kind", "form demo" ) ]
+                }
+      }
     ]
 
 
@@ -232,8 +243,8 @@ unsupported =
     [ ( "Mode / referrer policy"
       , "Cache and redirect became Request fields in v0.3 step 1, but mode and referrerPolicy are still not exposed."
       )
-    , ( "Form posts (application/x-www-form-urlencoded, FormData)"
-      , "Body has no form variant; JSON and text are the only structured options."
+    , ( "Multipart form posts (FormData with file parts)"
+      , "UrlEncodedBody covers field-only forms since v0.3 step 3; file parts have no representation yet."
       )
     , ( "Streaming responses (/drip, /stream)"
       , "Outcomes carry one complete body; there is no chunk message in the protocol."
