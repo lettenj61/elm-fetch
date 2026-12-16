@@ -124,8 +124,9 @@ function base64ToBytes(b64) {
 
 function bytesToBase64(bytes) {
   let bin = "";
-  for (const b of bytes) {
-    bin += String.fromCharCode(b);
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
   }
   return btoa(bin);
 }
