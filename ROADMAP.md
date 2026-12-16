@@ -127,7 +127,7 @@ Decided on 2026-12-16. The three layers of DESIGN.md section 11 are implemented 
 
 ## 8. Open questions
 
-- Where the builder layer lives: inside Fetch itself, or in a separate ergonomics module.
+- Where the builder layer lives: decided 2026-12-17, a separate module `Fetch.Builder` (step 4).
 - For response receiving with a decoder, which Error classification a decoding failure falls into. It has to stay consistent with the current judgment that ExpectJson leaves decoding as an application responsibility.
 - How FormData byte parts carry a file identifier and a content type.
 - In the retry helper module, what mechanism expresses the wait between attempts.
