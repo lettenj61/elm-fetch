@@ -114,6 +114,17 @@ ReadableStream 自体は主要ブラウザで広く使える状態にあり、�
 | integrity、priority | 予定なし | 需要が薄い。需要の出現が再検討の条件 |
 | 要求本文のストリーミング | 予定なし | 実装が Chromium 系に限られ、成熟度の軸で落ちる |
 
+## 7.3 テスト方針
+
+2026-12-16 に確定した。DESIGN.md 11節の3層を、次の形で実装する。
+
+- 第1層は Elm 側の単体テストで、elm-test を使う。テスト専用の Elm アプリケーションを tests/elm/ に置き、source-directories で elm/ を指す。対象は encodeRequest の出力の形と、decodeOutcome による受信封筒の復号である
+- 第2層は JavaScript ランタイムの単体テストで、Node 標準の node --test を使い、依存を増やさない。fetch をスタブに差し替えて、応答封筒の形、失敗の分類、タグの写し、id の重複、版番号とオプション値の検証を見る
+- 第3層の契約は、代表的な封筒の JSON を tests/fixtures/ に置く golden fixture で固定する。Elm テストは符号化が fixture と一致することを、JavaScript テストは同じ fixture に対する応答封筒の形を確認する。規約の変更は fixture の更新を伴うこと
+- perf-test は分離したままにし、通常のテスト実行には混ぜない
+- GitHub Actions で elm-test と node --test と例のコンパイルを回す
+- 導入はステップ1のマージ後に独立した基盤 PR で行い、ステップ2以後は機能とテストを同じ PR に入れる
+
 ## 8. 未決事項
 
 - ビルダー層の置き場所。Fetch 本体へ入れるか、別の利便モジュールへ分けるか
