@@ -2,6 +2,7 @@ module Main exposing (main)
 
 import Browser
 import Fetch
+import Fetch.Builder as Builder
 import Html exposing (Html, button, div, text)
 import Html.Events exposing (onClick)
 import Json.Decode as Decode
@@ -91,17 +92,12 @@ loadUser model =
     in
     ( { model | nextId = id + 1, pendingUser = Just id, message = "読み込み中です" }
     , Fetch.request id
-        { method = "GET"
-        , url = "/api/user.json"
-        , headers = [ ( "Accept", "application/json" ) ]
-        , body = Fetch.NoBody
-        , responseType = Fetch.ExpectJson
-        , timeoutMs = Just 5000
-        , credentials = Fetch.SameOriginCredentials
-        , cache = Fetch.DefaultCache
-        , redirect = Fetch.FollowRedirect
-        , tag = Encode.string "user"
-        }
+        (Builder.get "/api/user.json"
+            |> Builder.withHeader "Accept" "application/json"
+            |> Builder.expectJson
+            |> Builder.withTimeout (Just 5000)
+            |> Builder.withTag (Encode.string "user")
+        )
     )
 
 
