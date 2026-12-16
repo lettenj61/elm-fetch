@@ -1,0 +1,16 @@
+#!/bin/sh
+# elm-fetch keeps every artifact in English: documentation, GitHub
+# discussions, and commit messages. This hook enforces the commit-message
+# part by rejecting messages that contain Japanese text (hiragana,
+# katakana, or CJK ideographs). It is committed to the repository; enable
+# it once per clone with:
+#
+#   git config core.hooksPath .githooks
+#
+msg_file="$1"
+if perl -CSD -ne 'exit(/\p{Hiragana}|\p{Katakana}|\p{Han}/ ? 0 : 1)' "$msg_file"; then
+  echo "commit-msg: Japanese text found in the commit message." >&2
+  echo "elm-fetch commit messages are written in English. Please rewrite the message in English." >&2
+  exit 1
+fi
+exit 0
