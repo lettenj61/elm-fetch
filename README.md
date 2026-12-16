@@ -1,26 +1,26 @@
-# elm-fetch（仮称）
+# elm-fetch (working title)
 
-Elm アプリケーションから、ブラウザの WHATWG Fetch API を型付きで使うための再利用可能な副作用コードである。通常の Elm パッケージではなく、アプリケーションのソースへ写し取って使うモジュール群と、小さい JavaScript ランタイムの組として配布する。
+Reusable effect code for using the browser's WHATWG Fetch API from an Elm application, with types. It is distributed not as a regular Elm package but as a set of modules you copy into your application's source tree, together with a small JavaScript runtime.
 
-設計の要点は、継続を関数ではなくタグというデータで表し、Elm 側に保留中の要求の状態を持たせないことにある。要求には相関 ID と任意のタグを付け、JavaScript 側のランタイムがタグをそのまま応答へ写して返す。完了の振り分けは、タグを意図へ復号して通常の update の場合分けで行う。中断とタイムアウトは AbortController を介して扱う。
+The core of the design: continuations are expressed as data (a tag), not as functions, and the Elm side holds no state for in-flight requests. Each request carries a correlation ID and an arbitrary tag; the JavaScript runtime copies the tag back onto the response untouched. Dispatching completions is ordinary case analysis in `update`, after decoding the tag back into an intent. Cancellation and timeouts go through `AbortController`.
 
-## 構成
+## Layout
 
-- `DESIGN.md` は設計書である。前提の制約、通信規約、設計判断とその根拠、制限事項までを含む
-- `ROADMAP.md` は機能ロードマップの草案である。候補を需要、成熟度、状態の薄さ、転送の現実性の4軸で評価し、版計画の叩き台を置く
-- `elm/Ports.elm` は、アプリケーション側に置く port モジュールである
-- `elm/Fetch.elm` は、型定義と封筒の符号化と復号を持つモジュールである
-- `js/fetch-runtime.js` は、JavaScript 側のランタイムである
-- `js/perf-test.mjs` は base64 変換の性能テストである。`node js/perf-test.mjs` で実行でき、正しさの照合と、チャンク化前との速度比較を出す
-- Tests live in `tests/` (Elm unit tests, runtime tests, and contract fixtures) and `js/runtime.test.mjs`; see `tests/README.md` for how to run each layer
-- `examples/simple/` は、単一の要求と中断の例である
-- `examples/dashboard/` は、複数の要求の待ち合わせと依存の連鎖と再試行と一括中断の例である
-- `examples/httpbin/` は、現行APIだけで httpbin を叩く対話デモである。対応できないシナリオとその理由も画面に並べてあり、次の設計ラウンドへの入力になる
+- `DESIGN.md` is the design document: the constraints it assumes, the wire protocol, the design decisions and their reasoning, and the limitations.
+- `ROADMAP.md` is the draft feature roadmap. Candidates are scored on four axes (demand, maturity, thinness of state, transfer overhead), with a working plan per version.
+- `elm/Ports.elm` is the port module, placed on the application side.
+- `elm/Fetch.elm` holds the type definitions and the encoding and decoding of envelopes.
+- `js/fetch-runtime.js` is the JavaScript runtime.
+- `js/perf-test.mjs` is the perf test for the base64 conversion. Run it with `node js/perf-test.mjs`; it checks correctness and reports the speed comparison against the pre-chunking baseline.
+- Tests live in `tests/` (Elm unit tests, runtime tests, and contract fixtures) and `js/runtime.test.mjs`; see `tests/README.md` for how to run each layer.
+- `examples/simple/` shows a single request and cancellation.
+- `examples/dashboard/` shows waiting on several requests, dependency chains, retry, and cancelling everything at once.
+- `examples/httpbin/` is an interactive demo that calls httpbin with only the current API. The scenarios it cannot express, and why, are listed on the page itself and feed the next design round.
 
-## 状態
+## Status
 
-設計段階の版0.2である。Elm 側のコード例は elm 0.19.1 でコンパイル確認済みであり、JavaScript ランタイムは Node 上で実行確認済みである。
+Design version 0.2. The Elm code is verified to compile with Elm 0.19.1, and the JavaScript runtime is verified to run on Node.
 
-## 使い方の入口
+## Getting started
 
-各 example のディレクトリで `elm make src/Main.elm --output=elm.js` とし、`index.html` から読み込む。各 example は `elm.json` の source-directories でリポジトリ直下の `elm/` を直接参照しており、Fetch.elm と Ports.elm の正はそちらに一本化されている。静的サーバは example のディレクトリではなくリポジトリのルートで起動すること。各 `index.html` は共有ランタイムを `../../js/fetch-runtime.js` として読み込むため、サーバのルートが example 側だとその要求が 404 になり、ブラウザが MIME タイプ空のモジュール読み込みエラーで止まる。配線の詳細は `DESIGN.md` の9節を参照のこと。
+In each example's directory, run `elm make src/Main.elm --output=elm.js` and load it from `index.html`. Each example references the repository's top-level `elm/` directory directly through `source-directories` in its `elm.json`, so `elm/` is the single source of truth for Fetch.elm and Ports.elm. Start the static file server at the repository root, not inside an example directory: each `index.html` loads the shared runtime as `../../js/fetch-runtime.js`, and with an example directory as the server root that request 404s and the browser blocks the module with an empty MIME type error. See section 9 of `DESIGN.md` for the wiring details.

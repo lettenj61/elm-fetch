@@ -1,134 +1,134 @@
-# elm-fetch 機能ロードマップ
+# elm-fetch feature roadmap
 
-状態: 草案。2026-12-16 に評価軸と候補の判定を置いたもので、版ごとの範囲は未確定である。
-前提: DESIGN.md 版0.2 の設計判断を引き継ぐ。継続はタグというデータで表すこと、Elm 側に暗黙の状態を持たせないこと、HTTP のエラー状態を失敗として扱わないこと、の3点は評価の土台としても使う。
+Status: draft. The evaluation axes and the verdicts on candidates were laid down on 2026-12-16; the scope of each version is not final.
+Basis: the design decisions of DESIGN.md version 0.2 carry over. Three of them also serve as the ground for evaluation: continuations are expressed as data (tags), the Elm side holds no implicit state, and HTTP error statuses are not treated as failures.
 
-## 1. 評価軸
+## 1. Evaluation axes
 
-機能候補は次の4軸で評価する。
+Each candidate feature is scored on four axes.
 
-- 需要: 実際の HTTP クライアントライブラリでの対応度合い。ky と axios が標準で備えるか、利用者が日常的に触れる機能であるかを物差しとする
-- 成熟度: fetch 側の仕様とブラウザ実装の安定度。WHATWG Fetch 標準に定義され、主要ブラウザで広く使える状態にあるかを物差しとする
-- 状態の薄さ: Elm で状態管理を薄く保てるか。ライブラリがアプリケーションの Model に保持物や関数を持ち込まず、追加される状態が要求のデータそのものに閉じるかを物差しとする
-- 転送の現実性: port 経由のデータ送受信のオーバーヘッドが現実的な範囲に収まるか。本文の大きさと頻度に対して、JSON 化と base64 化の費用が許容できるかを物差しとする
+- Demand: how widely real HTTP client libraries support it. The yardsticks are whether ky and axios ship it as standard, and whether users touch it in everyday work.
+- Maturity: the stability of the specification and browser implementations on the fetch side. The yardstick is whether it is defined in the WHATWG Fetch standard and widely usable in major browsers.
+- Thinness of state: whether state management in Elm stays thin. The yardstick is whether the library brings no retained values or functions into the application's Model, and whether any added state stays inside the request data itself.
+- Realistic transfer: whether the overhead of sending data through ports stays in a realistic range. The yardstick is whether the cost of JSON encoding and base64 conversion is acceptable for the size and frequency of bodies involved.
 
-## 2. 判定ルール
+## 2. Decision rules
 
-- コアに入るのは、4軸すべてを通った候補だけである
-- 状態の薄さ、または転送の現実性で落ちた候補は、コアではなく補助モジュールか利用パターンの文書化へ回す
-- 成熟度で落ちた候補は、需要の高さによらず見送る
-- 需要が薄い候補は、他の軸を通っても落とすことがある
+- Only candidates that pass all four axes enter the core.
+- A candidate that fails thinness of state or realistic transfer goes to a helper module or to documented usage patterns, not the core.
+- A candidate that fails maturity is deferred, however high its demand.
+- A candidate with thin demand may be dropped even if it passes the other axes.
 
-## 3. 転送オーバーヘッドの実測
+## 3. Measured transfer overhead
 
-2026-12-16 に Node 上で封筒の JSON 符号化と復号の往復を測った。本文テキストの費用は次のとおりで、通常の API 応答の範囲では無視できる。
+Measured on 2026-12-16 in Node, as a round trip of JSON encoding and decoding of the envelope. The cost for text bodies is as follows, and is negligible in the range of ordinary API responses.
 
-| 本文サイズ | 封筒の文字数 | 符号化と復号の往復 |
+| Body size | Envelope characters | Encode and decode round trip |
 | --- | --- | --- |
 | 1KB | 1052 | 0.01 ms |
 | 100KB | 102428 | 0.44 ms |
 | 1MB | 1048604 | 4.14 ms |
 
-バイナリは事情が異なる。base64 化で容量が約33%増えるうえ、現行ランタイムの変換は1バイトずつの文字列連結であり、片道の変換に 64KB で約15 ms、256KB で約63 ms、1MB で約121 ms を要した。これは表現形式の限界ではなく実装の非効率であり、チャンク単位の変換へ変えることで桁が下がる見込みである。版計画とは切り離し、パッチ級の改善として扱う。
+Binary is a different story. Base64 inflates the size by about 33%, and the runtime's conversion at the time was per-byte string concatenation, costing about 15 ms for 64 KB, about 63 ms for 256 KB, and about 121 ms for 1 MB one way. That is an implementation inefficiency, not a limit of the representation, and chunked conversion brings it down by an order of magnitude. It is handled as a patch-level fix, separate from version planning.
 
-## 4. 候補の評価
+## 4. Candidate evaluations
 
-| 候補 | 需要 | 成熟度 | 状態の薄さ | 転送の現実性 | 判定 |
+| Candidate | Demand | Maturity | Thin state | Realistic transfer | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| credentials、cache、redirect の追加 | 高 | 高 | 追加なし | 追加なし | コア、v0.3 |
-| mode、referrerPolicy、keepalive の追加 | 中から低 | 高 | 追加なし | 追加なし | コア、v0.4 |
-| integrity、priority の追加 | 低 | 高 | 追加なし | 追加なし | 見送り |
-| 応答メタデータの補完、最終URLと redirected | 中 | 高 | 追加なし | 追加なし | コア、v0.3 |
-| ビルダーと利便層 | 高 | 対象外、純粋な Elm | 保ち方による | 追加なし | コア、v0.3 |
-| urlencoded body | 高 | 高 | 追加なし | 良 | コア、v0.3 |
-| FormData body | 高 | 高 | 部品の表現による | バイト部品は base64 と同条件 | v0.4 |
-| retry | 高 | 対象外、方針の問題 | 実装場所による | 再送のたびに本文を送り直す | 補助層、v0.4 |
-| hooks と interceptors | 高 | 対象外 | 関数保持になると落ちる | 追加なし | パターンの文書化 |
-| ストリーミング応答 | 中、増加傾向 | 高 | 落ちる | 条件付き | 設計スパイク、v0.5 候補 |
-| ダウンロード進捗 | 中 | ストリーミングに従属 | 落ちる | 条件付き | ストリーミングと一体で判断 |
-| アップロード進捗 | 中 | fetch に手段がない | 対象外 | 対象外 | 恒久的に対象外 |
+| Add credentials, cache, redirect | High | High | No addition | No addition | Core, v0.3 |
+| Add mode, referrerPolicy, keepalive | Medium to low | High | No addition | No addition | Core, v0.4 |
+| Add integrity, priority | Low | High | No addition | No addition | Dropped |
+| Complete response metadata: final URL and redirected | Medium | High | No addition | No addition | Core, v0.3 |
+| Builder and ergonomics layer | High | N/A, pure Elm | Depends on the shape | No addition | Core, v0.3 |
+| urlencoded body | High | High | No addition | Good | Core, v0.3 |
+| FormData body | High | High | Depends on part representation | Byte parts share the base64 conditions | v0.4 |
+| Retry | High | N/A, a policy question | Depends on where it lives | Body is resent on each attempt | Helper layer, v0.4 |
+| Hooks and interceptors | High | N/A | Fails if it holds functions | No addition | Document as patterns |
+| Streaming responses | Medium, growing | High | Fails | Conditional | Design spike, v0.5 candidate |
+| Download progress | Medium | Depends on streaming | Fails | Conditional | Decided together with streaming |
+| Upload progress | Medium | No mechanism in fetch | N/A | N/A | Permanently out of scope |
 
-### 4.1 RequestInit の残り項目
+### 4.1 The remaining RequestInit fields
 
-credentials、cache、redirect は、Request への項目追加とランタイムでの受け渡しだけで済み、追加の状態を持たない。credentials は Cookie 認証を使う API では必須であり、現行の same-origin 固定は httpbin デモでも制約として表面化した。mode、referrerPolicy、keepalive は同じ形で追加できるが、需要が一段落ちるため後ろの版へ回す。integrity はサブリソース完全性の用途が fetch の直接要求では薄く、priority は最適化の助言に留まるため、需要の軸で落とす。
+credentials, cache, and redirect need only new fields on Request and pass-through in the runtime, and add no state. credentials is essential for APIs that use cookie authentication, and the fixed same-origin behavior already surfaced as a limitation in the httpbin demo. mode, referrerPolicy, and keepalive can be added in the same shape, but demand is a step lower, so they move to a later version. integrity serves subresource integrity, which is thin for direct fetch requests, and priority is only an optimization hint, so both are dropped on the demand axis.
 
-### 4.2 応答メタデータの補完
+### 4.2 Completing response metadata
 
-現行の Response は status、statusText、headers、body のみを返し、fetch の Response が持つ最終URLと redirected フラグを捨てている。認証フローとリダイレクトの検証では利用者が必要とする情報であり、費用はゼロに近い。v0.3 で合わせて入れる。
+The current Response returns only status, statusText, headers, and body, and discards the final URL and the redirected flag that fetch's Response carries. Authentication flows and redirect verification need them, and the cost is near zero. They go into v0.3 together with the rest.
 
-### 4.3 ビルダーと利便層
+### 4.3 The builder and ergonomics layer
 
-ky と axios の利用者が日常的に触れているのは、低水準の要求指定ではなく、メソッド別の短い呼び出し、baseURL の結合、searchParams の組み立て、共通ヘッダと認証の指定、JSON の復号まで含めた応答の受け取りである。現行の Request レコードを毎回全項目で組み立てる書き方は、httpbin デモの実装でも冗長さが目立った。これらは純粋な Elm の関数と、設定を表すレコードという値で表現でき、状態を持たない。逆に、状態を保持するクライアントインスタンスの形は採らない。設定は呼び出しのたびに値として渡す。
+What ky and axios users touch every day is not low-level request specification. It is short per-method calls, baseURL joining, searchParams assembly, shared headers and authentication, and receiving responses with JSON decoding included. Assembling the full Request record on every call proved verbose in the httpbin demo as well. All of this can be expressed as pure Elm functions and a configuration record passed as a value, with no state. A stateful client instance, by contrast, is not adopted: configuration is passed as a value on each call.
 
-### 4.4 フォーム送信
+### 4.4 Form submissions
 
-urlencoded は、キーと値の組の列を Body の変種として追加するだけで済む。FormData は、テキスト部品については同様に済むが、ファイル部品が問題になる。Elm の File 値は JSON 化できないため、そのままでは port を渡れない。部品をテキストと base64 のバイト列で表す設計が要り、ファイル選択との接続はアプリケーション側の責務として切り分ける必要がある。この判断を v0.4 に置く。
+urlencoded needs only a new Body variant holding a list of key-value pairs. FormData is equally simple for text parts, but file parts are the problem: Elm File values cannot be encoded as JSON, so they cannot cross a port as they are. Parts need a representation as text and base64 byte strings, and connecting file selection stays an application responsibility, separated from the library. That decision sits in v0.4.
 
-### 4.5 retry と hooks
+### 4.5 Retry and hooks
 
-retry は ky の看板機能であり需要は高い。しかしランタイム側に実装すると、試行回数と再送タイマーという状態が JavaScript 側に隠れ、監査可能性と状態の薄さの両方を損なう。Elm 側であれば、Request 自体がデータであるため、試行回数をタグに載せ、失敗の Outcome から再発行する形で薄く保てる。置き場所はコアではなく、タグ方式の補助モジュールとする。hooks と interceptors は、Elm では要求の組み立てと Outcome の処理に純関数を適用することに帰着する。API として新設せず、利用パターンとして文書化する。
+Retry is a headline feature of ky and demand is high. Implemented inside the runtime, however, the attempt count and the retry timer become state hidden on the JavaScript side, which hurts both auditability and thinness of state. On the Elm side, a Request is data, so a retry can stay thin: the attempt count rides on the tag, and a failed Outcome is re-issued. Its home is not the core but a helper module built on the tag scheme. Hooks and interceptors reduce, in Elm, to applying pure functions while assembling a request and while handling an Outcome. They are documented as usage patterns rather than added as API.
 
-### 4.6 ストリーミングと進捗
+### 4.6 Streaming and progress
 
-ReadableStream 自体は主要ブラウザで広く使える状態にあり、成熟度は満たす。落ちるのは残り2軸である。蓄積バッファがアプリケーションの Model に常駐して状態が厚くなり、チャンクごとに port と update を往復するため背圧が効かない。言語モデルのトークン生成のような低レートの用途なら耐えるが、需要の中心は依然として通常の要求と応答である。実ユースケースの出現を待ち、v0.5 の設計スパイク候補とする。ダウンロード進捗はストリーミングの応用として一体で判断する。アップロード進捗は fetch に取得手段が存在しないため、対象外を維持する。
+ReadableStream itself is widely available in major browsers and passes maturity. The other two axes fail. An accumulation buffer lives permanently in the application's Model, thickening state, and every chunk round-trips through a port and an update, so backpressure does not work. Low-rate uses such as language model token generation could tolerate this, but the center of demand is still ordinary requests and responses. This waits for a concrete use case and is a design spike candidate for v0.5. Download progress is an application of streaming and is decided together with it. Upload progress has no mechanism in fetch and stays out of scope.
 
-## 5. 版計画の叩き台
+## 5. Working plan per version
 
-- パッチ級: ランタイムの base64 変換をチャンク単位へ改め、大きなバイナリ本文の変換費用を下げる。規約と API は変えない
-- v0.3: credentials、cache、redirect の追加。応答メタデータの補完。urlencoded body。ビルダーと利便層の第一弾として、メソッド別ヘルパー、baseURL 結合、searchParams 組み立て、認証ヘルパー、decoder つきの応答受け取り
-- v0.4: mode、referrerPolicy、keepalive の追加。FormData body、部品の表現の確定を含む。retry の補助モジュール
-- v0.5 候補: ストリーミング応答の設計スパイク。対象をテキストのチャンクに絞るか、行単位の配送まで含めるかは、スパイクの結果で決める
+- Patch level: switch the runtime's base64 conversion to chunked conversion and cut the cost for large binary bodies. Neither the protocol nor the API changes.
+- v0.3: credentials, cache, and redirect. Response metadata completion. urlencoded body. The first round of the builder and ergonomics layer: per-method helpers, baseURL joining, searchParams assembly, authentication helpers, and response receiving with a decoder.
+- v0.4: mode, referrerPolicy, and keepalive. FormData bodies, including settling the part representation. The retry helper module.
+- v0.5 candidate: a design spike for streaming responses. Whether to scope it to text chunks or include line-based delivery is decided by the spike's outcome.
 
-## 7. v0.3 の範囲と実装ステップ
+## 7. The v0.3 scope and implementation steps
 
-状態: 2026-12-16 の推奨セットによる線引き案である。1ステップを1つの Pull Request で処理できる粒度に割る。
+Status: the recommended line, drawn on 2026-12-16. Steps are sized so that one step is handled by one pull request.
 
-### 7.1 v0.3 に入れるもの
+### 7.1 What goes into v0.3
 
-| ステップ | 内容 | 種別 | 依存 |
+| Step | Content | Kind | Depends on |
 | --- | --- | --- | --- |
-| 0 | ランタイムの base64 変換のチャンク化 | パッチ、規約と API は不変 | なし |
-| 1 | credentials、cache、redirect の追加と、通信規約への版番号の導入 | 規約と API の変更 | なし |
-| 2 | 応答メタデータの補完、最終URLと redirected | 規約と API の変更 | なし |
-| 3 | urlencoded body | 規約と API の変更 | なし |
-| 4 | ビルダー層の核、既定の Request とメソッド別ヘルパーと項目の上書き関数 | 純粋な Elm | 1 から 3 の後の形が安定してからが望ましい |
-| 5 | URL ヘルパー、baseURL 結合と searchParams の組み立て | 純粋な Elm | 4 |
-| 6 | 認証ヘルパーと状態コードの述語 | 純粋な Elm | 4 |
-| 7 | decoder つきの応答受け取り | 純粋な Elm | 4、分類の設計判断を含む |
+| 0 | Chunked base64 conversion in the runtime | Patch; protocol and API unchanged | Nothing |
+| 1 | credentials, cache, redirect, and a version number in the protocol | Protocol and API change | Nothing |
+| 2 | Response metadata completion: final URL and redirected | Protocol and API change | Nothing |
+| 3 | urlencoded body | Protocol and API change | Nothing |
+| 4 | The builder core: a default Request, per-method helpers, field override functions | Pure Elm | Best after steps 1 to 3 settle the shape |
+| 5 | URL helpers: baseURL joining and searchParams assembly | Pure Elm | 4 |
+| 6 | Authentication helpers and status code predicates | Pure Elm | 4 |
+| 7 | Response receiving with a decoder | Pure Elm | 4; includes a classification design decision |
 
-ステップ1の補足: 封筒へは版番号を初めて入れる。追加項目は欠けていてもランタイムが既定値で解釈し、古い Fetch.elm と新しいランタイム、新しい Fetch.elm と古いランタイムのどちらでも動く形にする。写し取り配布では利用者側の版が混在するため、この互換は v0.3 以後のすべての規約変更の前提とする。
+Note on step 1: the version number enters the envelope for the first time. Missing fields are interpreted by the runtime as defaults, so an older Fetch.elm with a newer runtime, and a newer Fetch.elm with an older runtime, both keep working. Because the library is copied into user source trees, versions mix in the wild, and this compatibility is the premise of every protocol change after v0.3.
 
-ステップ7の補足と推奨: 復号の失敗は Fetch の Error へ混ぜない。現行の ExpectJson が復号をアプリケーションの責務としている判断を保ち、補助関数は復号結果を Decode の Error のまま返す。アプリケーションは通信の失敗と復号の失敗を別々に扱える。
+Note and recommendation on step 7: decoding failures are not mixed into Fetch's Error. The current judgment, that ExpectJson leaves decoding as an application responsibility, is kept, and the helper returns decoding results with Decode's Error as it is. Applications can handle transport failures and decoding failures separately.
 
-### 7.2 v0.3 に入れないもの
+### 7.2 What does not go into v0.3
 
-| 候補 | 導入予定 | 理由 |
+| Candidate | Target | Reason |
 | --- | --- | --- |
-| mode、referrerPolicy、keepalive | v0.4 | 形はステップ1と同じだが需要が一段落ち、v0.3 を締めるため後ろへ回す |
-| FormData body | v0.4 | ファイル部品の表現の設計判断が要る |
-| retry の補助モジュール | v0.4 | タグ方式での再発行パターンを、v0.3 のビルダー層が安定してから載せる |
-| hooks と interceptors のパターン文書化 | v0.4 | API の新設ではなく文書であり、ビルダー層の形が決まってから書く |
-| base64 から Bytes への変換ヘルパー | v0.4 候補 | 表現自体は変えられないが、Elm 側の復号補助には需要がある |
-| ストリーミング応答とダウンロード進捗 | v0.5 で設計スパイク | 状態の厚さと背圧の問題を先に検証する |
-| アップロード進捗 | 予定なし、恒久的に対象外 | fetch に取得手段がない |
-| integrity、priority | 予定なし | 需要が薄い。需要の出現が再検討の条件 |
-| 要求本文のストリーミング | 予定なし | 実装が Chromium 系に限られ、成熟度の軸で落ちる |
+| mode, referrerPolicy, keepalive | v0.4 | Same shape as step 1, but demand is a step lower; deferred to keep v0.3 tight |
+| FormData body | v0.4 | The file part representation needs a design decision |
+| Retry helper module | v0.4 | The tag-based re-issue pattern is layered on once the v0.3 builder layer is stable |
+| Documenting hooks and interceptors patterns | v0.4 | Documentation, not new API; written once the builder layer's shape is settled |
+| A base64 to Bytes conversion helper | v0.4 candidate | The representation itself cannot change, but a decoding helper on the Elm side has demand |
+| Streaming responses and download progress | Design spike in v0.5 | The thickness of state and the backpressure problem are verified first |
+| Upload progress | No plan; permanently out of scope | fetch has no way to obtain it |
+| integrity, priority | No plan | Demand is thin; its appearance is the condition for reconsidering |
+| Streaming request bodies | No plan | Implementations are limited to the Chromium family; fails the maturity axis |
 
-## 7.3 テスト方針
+## 7.3 Test strategy
 
-2026-12-16 に確定した。DESIGN.md 11節の3層を、次の形で実装する。
+Decided on 2026-12-16. The three layers of DESIGN.md section 11 are implemented in the following shape.
 
-- 第1層は Elm 側の単体テストで、elm-test を使う。テスト専用の Elm アプリケーションを tests/elm/ に置き、source-directories で elm/ を指す。対象は encodeRequest の出力の形と、decodeOutcome による受信封筒の復号である
-- 第2層は JavaScript ランタイムの単体テストで、Node 標準の node --test を使い、依存を増やさない。fetch をスタブに差し替えて、応答封筒の形、失敗の分類、タグの写し、id の重複、版番号とオプション値の検証を見る
-- 第3層の契約は、代表的な封筒の JSON を tests/fixtures/ に置く golden fixture で固定する。Elm テストは符号化が fixture と一致することを、JavaScript テストは同じ fixture に対する応答封筒の形を確認する。規約の変更は fixture の更新を伴うこと
-- perf-test は分離したままにし、通常のテスト実行には混ぜない
-- GitHub Actions で elm-test と node --test と例のコンパイルを回す
-- 導入はステップ1のマージ後に独立した基盤 PR で行い、ステップ2以後は機能とテストを同じ PR に入れる
+- Layer 1 is Elm unit tests with elm-test. A dedicated Elm application lives in tests/elm/ and points at elm/ through source-directories. The targets are the shape of encodeRequest's output and the decoding of incoming envelopes by decodeOutcome.
+- Layer 2 is JavaScript runtime unit tests on Node's built-in node --test, adding no dependencies. With fetch stubbed, they cover the response envelope shape, failure classification, tag echo, duplicate ids, and validation of the version number and option values.
+- Layer 3, the contract, is fixed by golden fixtures: representative envelope JSON in tests/fixtures/. The Elm tests check that encoding matches the fixtures; the JavaScript tests check the response envelope shape against the same fixtures. A protocol change comes with fixture updates.
+- The perf test stays separate and is not mixed into the regular test runs.
+- GitHub Actions runs elm-test, node --test, and compilation of the examples.
+- The infrastructure lands in its own PR after step 1 merges; from step 2 on, features and their tests go into the same PR.
 
-## 8. 未決事項
+## 8. Open questions
 
-- ビルダー層の置き場所。Fetch 本体へ入れるか、別の利便モジュールへ分けるか
-- decoder つきの応答受け取りで、復号の失敗をどの Error 分類へ落とすか。現行の ExpectJson が復号をアプリケーションの責務としている判断との整合が要る
-- FormData のバイト部品に、ファイルの識別子と内容種別をどう持たせるか
-- retry 補助モジュールで、再送間隔の待ちをどの仕組みで表すか
-- 通信規約の版管理を、項目追加の時点で導入するか。DESIGN.md 10節で残した課題であり、v0.3 の規約変更が最初の実例になる
+- Where the builder layer lives: inside Fetch itself, or in a separate ergonomics module.
+- For response receiving with a decoder, which Error classification a decoding failure falls into. It has to stay consistent with the current judgment that ExpectJson leaves decoding as an application responsibility.
+- How FormData byte parts carry a file identifier and a content type.
+- In the retry helper module, what mechanism expresses the wait between attempts.
+- Whether to introduce protocol versioning at the point fields are added. Left open in DESIGN.md section 10; the v0.3 protocol change is its first concrete case.
