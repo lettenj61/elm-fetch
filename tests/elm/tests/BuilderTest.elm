@@ -76,6 +76,25 @@ suite =
                         , redirect = Fetch.ManualRedirect
                         , tag = Encode.string "user"
                         }
+        , test "withBaseUrl joins base and path with one slash" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> (Builder.get "/users" |> Builder.withBaseUrl "https://api.example.test/v1/").url |> Expect.equal "https://api.example.test/v1/users"
+                    , \_ -> (Builder.get "users" |> Builder.withBaseUrl "https://api.example.test/v1").url |> Expect.equal "https://api.example.test/v1/users"
+                    , \_ -> (Builder.get "https://other.example.test/x" |> Builder.withBaseUrl "https://api.example.test/v1").url |> Expect.equal "https://other.example.test/x"
+                    , \_ -> (Builder.get "/users" |> Builder.withBaseUrl "").url |> Expect.equal "/users"
+                    ]
+                    ()
+        , test "withParams percent-encodes and merges with an existing query" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> (Builder.get "https://example.test/get" |> Builder.withParams [ ( "lang", "ja" ), ( "q", "a b" ) ]).url |> Expect.equal "https://example.test/get?lang=ja&q=a%20b"
+                    , \_ -> (Builder.get "https://example.test/get?x=1" |> Builder.withParam "y" "2").url |> Expect.equal "https://example.test/get?x=1&y=2"
+                    , \_ -> (Builder.get "https://example.test/" |> Builder.withParam "a&b" "c=d").url |> Expect.equal "https://example.test/?a%26b=c%3Dd"
+                    , \_ -> (Builder.get "https://example.test/" |> Builder.withParam "word" "あ").url |> Expect.equal "https://example.test/?word=%E3%81%82"
+                    , \_ -> (Builder.get "https://example.test/" |> Builder.withParams []).url |> Expect.equal "https://example.test/"
+                    ]
+                    ()
         , test "a built request encodes to the same envelope as the literal form" <|
             \_ ->
                 Builder.get "https://example.test/api/user"
