@@ -1,0 +1,1 @@
+{"body":{"json":{"count":1,"name":"elm"},"kind":"json"},"cache":"no-store","credentials":"include","headers":[["Accept","application/json"]],"id":2,"kind":"request","method":"POST","redirect":"manual","responseType":"text","tag":"post-json","timeoutMs":null,"url":"https://example.test/api/items","v":1}

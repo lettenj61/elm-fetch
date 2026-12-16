@@ -1,0 +1,18 @@
+{
+  "body": {
+    "base64": "AAEC+vv/",
+    "kind": "bytes"
+  },
+  "cache": "default",
+  "credentials": "omit",
+  "headers": [],
+  "id": 3,
+  "kind": "request",
+  "method": "POST",
+  "redirect": "follow",
+  "responseType": "bytes",
+  "tag": "bytes",
+  "timeoutMs": null,
+  "url": "https://example.test/api/blob",
+  "v": 1
+}

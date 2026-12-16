@@ -12,6 +12,7 @@ Elm アプリケーションから、ブラウザの WHATWG Fetch API を型付�
 - `elm/Fetch.elm` は、型定義と封筒の符号化と復号を持つモジュールである
 - `js/fetch-runtime.js` は、JavaScript 側のランタイムである
 - `js/perf-test.mjs` は base64 変換の性能テストである。`node js/perf-test.mjs` で実行でき、正しさの照合と、チャンク化前との速度比較を出す
+- Tests live in `tests/` (Elm unit tests, runtime tests, and contract fixtures) and `js/runtime.test.mjs`; see `tests/README.md` for how to run each layer
 - `examples/simple/` は、単一の要求と中断の例である
 - `examples/dashboard/` は、複数の要求の待ち合わせと依存の連鎖と再試行と一括中断の例である
 - `examples/httpbin/` は、現行APIだけで httpbin を叩く対話デモである。対応できないシナリオとその理由も画面に並べてあり、次の設計ラウンドへの入力になる
