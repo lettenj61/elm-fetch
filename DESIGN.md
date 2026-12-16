@@ -7,7 +7,7 @@
 
 本書は、Elm アプリケーションからブラウザの fetch を、その制御の細部まで含めて利用するための再利用可能な副作用コードの設計を述べるものである。成果物は通常の Elm パッケージではなく、アプリケーションのソースへ組み込む前提のモジュール群と、小さい JavaScript ランタイムの組である。
 
-Elm 標準の elm/http は XMLHttpRequest を土台としており、次に挙げる点で fetch と差がある。要求の中断は AbortController 経由では制御できない。要求と応答の細部、たとえば credentials や cache の方針や redirect の扱いを個別に指定できない。応答本文のストリーミング読み取りはできない。本文の種類も、文字列と JSON とバイト列を中心とした限られた範囲に固定されている。これらが必要なアプリケーションは、現状では port を自前で設計し、JavaScript 側の配線を毎回書き直すことになる。本ライブラリは、その配線を一度だけ正しく設計し、再利用可能な形に固定することを目的とする。なお本版の範囲は、メソッドとヘッダと本文とタイムアウトと中断と応答本文の種類の制御までであり、credentials や cache や redirect の個別指定と FormData と応答のストリーミングは、13節に挙げる今後の拡張である。題名の「完全に」は、この拡張まで含めた最終形の目標を指す。
+Elm 標準の elm/http は XMLHttpRequest を土台としており、次に挙げる点で fetch と差がある。要求の中断は AbortController 経由では制御できない。要求と応答の細部、たとえば credentials や cache の方針や redirect の扱いを個別に指定できない。応答本文のストリーミング読み取りはできない。本文の種類も、文字列と JSON とバイト列を中心とした限られた範囲に固定されている。これらが必要なアプリケーションは、現状では port を自前で設計し、JavaScript 側の配線を毎回書き直すことになる。本ライブラリは、その配線を一度だけ正しく設計し、再利用可能な形に固定することを目的とする。なお本版の範囲は、メソッドとヘッダと本文とタイムアウトと中断と応答本文の種類の制御に、credentials と cache と redirect の個別指定を加えたところまでであり、FormData と応答のストリーミングは、13節に挙げる今後の拡張である。題名の「完全に」は、この拡張まで含めた最終形の目標を指す。
 
 ## 2. 前提となる制約
 
@@ -61,6 +61,7 @@ Elm 側と JavaScript 側の間では、JSON 値の封筒だけが行き来す�
 要求の封筒は次のフィールドを持つ。
 
 - kind: 文字列 "request"
+- v: 規約の版番号。整数で、本版は 1 である。欠けた封筒は版番号導入前のものとして扱い、項目の欠落は既定値で解釈する。ランタイムが知らない版番号の封筒は、分類 invalid の失敗として返す
 - id: 要求の識別子。整数。発行はアプリケーション側の責務であり、ライブラリは重複を検査しない
 - tag: 任意の JSON 値。ランタイムは内容を解釈せず、応答封筒へそのまま写して返す
 - method: HTTP メソッドの文字列
@@ -69,6 +70,9 @@ Elm 側と JavaScript 側の間では、JSON 値の封筒だけが行き来す�
 - body: 本文の判別オブジェクト。kind が "none"、"text"、"json"、"bytes" のいずれかで、本文の実体を対応するフィールドに持つ。バイト列は base64 文字列で運ぶ
 - responseType: "text"、"json"、"bytes" のいずれか。応答本文の読み取り方を指定する
 - timeoutMs: タイムアウトのミリ秒。null の場合は無制限
+- credentials: "omit"、"same-origin"、"include" のいずれか。欠けた場合はブラウザの既定である "same-origin" として解釈する
+- cache: "default"、"no-store"、"reload"、"no-cache"、"force-cache"、"only-if-cached" のいずれか。欠けた場合はブラウザの既定として解釈する
+- redirect: "follow"、"error"、"manual" のいずれか。欠けた場合はブラウザの既定である "follow" として解釈する
 
 中断の封筒は、kind が "cancel" で、対象の id を持つ。
 
@@ -94,7 +98,10 @@ outcome が "response" の場合、status、statusText、headers、body を持�
 
 - ResponseType は、応答本文の読み取り方を表す。ExpectText、ExpectJson、ExpectBytes の3つである。ExpectJson は読み取り自体は文字列として行い、JSON としての解釈はアプリケーション側の責務とする。これは、復号の失敗を Fetch 側の失敗と混同しないためである
 - Body は、要求本文の種類を表す。NoBody、TextBody、JsonBody、Base64Body の4つである
-- Request は、要求の仕様のレコードである。method、url、headers、body、responseType、timeoutMs、tag を持つ
+- Request は、要求の仕様のレコードである。method、url、headers、body、responseType、timeoutMs、credentials、cache、redirect、tag を持つ
+- Credentials は、資格情報の送り方を表す。OmitCredentials、SameOriginCredentials、IncludeCredentials の3つである
+- CacheMode は、キャッシュの扱いを表す。DefaultCache、NoStoreCache、ReloadCache、NoCache、ForceCache、OnlyIfCachedCache の6つである
+- RedirectMode は、リダイレクトの扱いを表す。FollowRedirect、ErrorOnRedirect、ManualRedirect の3つである
 - Response は、応答のレコードである。status、statusText、headers、body を持つ
 - Error は、失敗の分類である。NetworkError、Timeout、Aborted、InvalidInput、BadEnvelope の5つである。InvalidInput は id の重複を含む要求側の誤りを表す。BadEnvelope は、受信封筒自体が規約に従わない場合に予約される
 - Outcome は、完了の通知である。id、tag、result を持ち、result は Error か Response の Result である
@@ -133,7 +140,8 @@ port を通る値にはバイト列の直接の表現がない。数値の配列
 - 要求本文を kind に応じて組み立てる。bytes の場合は base64 をバイト列へ戻す。json の場合、Content-Type が指定されていなければ "application/json" を補う
 - 応答本文を responseType に応じて読み取る。bytes の場合はバイト列を base64 へ変換する
 - 結果を受信封筒として fetchIn へ送る。タグは要求封筒の値をそのまま写す
-- credentials の既定は "same-origin" とする。これは設計上の既定値であり、変更の余地は第2段階で Request への項目追加として扱う
+- credentials、cache、redirect は、封筒に値がある場合だけ検証して fetch の引数へ渡す。許容値以外の文字列は、組み立て段階の誤りとして分類 invalid で返す。値が欠けた封筒は版番号導入前のものとして扱い、ブラウザの既定に委ねる
+- 封筒の v があり、ランタイムが知る版番号と異なる場合は、実行せず分類 invalid の失敗として返す
 
 ランタイムは単一のファイルで、規模は200行から300行を目安とする。依存を持たず、全文の監査が可能な状態を保つ。
 
@@ -162,10 +170,13 @@ port fetchIn : (Encode.Value -> msg) -> Sub msg
 ```elm
 module Fetch exposing
     ( Body(..)
+    , CacheMode(..)
+    , Credentials(..)
     , Error(..)
     , Outcome
     , Request
     , Response
+    , RedirectMode(..)
     , ResponseType(..)
     , cancel
     , decodeOutcome
@@ -185,6 +196,27 @@ type ResponseType
     | ExpectBytes
 
 
+type Credentials
+    = OmitCredentials
+    | SameOriginCredentials
+    | IncludeCredentials
+
+
+type CacheMode
+    = DefaultCache
+    | NoStoreCache
+    | ReloadCache
+    | NoCache
+    | ForceCache
+    | OnlyIfCachedCache
+
+
+type RedirectMode
+    = FollowRedirect
+    | ErrorOnRedirect
+    | ManualRedirect
+
+
 type Body
     = NoBody
     | TextBody String
@@ -199,6 +231,9 @@ type alias Request =
     , body : Body
     , responseType : ResponseType
     , timeoutMs : Maybe Int
+    , credentials : Credentials
+    , cache : CacheMode
+    , redirect : RedirectMode
     , tag : Encode.Value
     }
 
@@ -250,6 +285,7 @@ encodeRequest : Int -> Request -> Encode.Value
 encodeRequest id req =
     Encode.object
         [ ( "kind", Encode.string "request" )
+        , ( "v", Encode.int 1 )
         , ( "id", Encode.int id )
         , ( "tag", req.tag )
         , ( "method", Encode.string req.method )
@@ -258,6 +294,9 @@ encodeRequest id req =
         , ( "body", encodeBody req.body )
         , ( "responseType", Encode.string (responseTypeName req.responseType) )
         , ( "timeoutMs", Maybe.withDefault Encode.null (Maybe.map Encode.int req.timeoutMs) )
+        , ( "credentials", Encode.string (credentialsName req.credentials) )
+        , ( "cache", Encode.string (cacheName req.cache) )
+        , ( "redirect", Encode.string (redirectName req.redirect) )
         ]
 
 
@@ -289,6 +328,54 @@ encodeBody body =
                 [ ( "kind", Encode.string "bytes" )
                 , ( "base64", Encode.string base64 )
                 ]
+
+
+credentialsName : Credentials -> String
+credentialsName credentials =
+    case credentials of
+        OmitCredentials ->
+            "omit"
+
+        SameOriginCredentials ->
+            "same-origin"
+
+        IncludeCredentials ->
+            "include"
+
+
+cacheName : CacheMode -> String
+cacheName cache =
+    case cache of
+        DefaultCache ->
+            "default"
+
+        NoStoreCache ->
+            "no-store"
+
+        ReloadCache ->
+            "reload"
+
+        NoCache ->
+            "no-cache"
+
+        ForceCache ->
+            "force-cache"
+
+        OnlyIfCachedCache ->
+            "only-if-cached"
+
+
+redirectName : RedirectMode -> String
+redirectName redirect =
+    case redirect of
+        FollowRedirect ->
+            "follow"
+
+        ErrorOnRedirect ->
+            "error"
+
+        ManualRedirect ->
+            "manual"
 
 
 responseTypeName : ResponseType -> String
@@ -403,12 +490,17 @@ export function attachFetch(app) {
 
     let init;
     try {
+      if (msg.v !== undefined && msg.v !== 1) {
+        throw new Error("Unsupported protocol version: " + msg.v);
+      }
       const headers = msg.headers.slice();
       init = {
         method: msg.method,
         headers,
-        credentials: "same-origin",
       };
+      applyOption(init, "credentials", msg.credentials, ["omit", "same-origin", "include"]);
+      applyOption(init, "cache", msg.cache, ["default", "no-store", "reload", "no-cache", "force-cache", "only-if-cached"]);
+      applyOption(init, "redirect", msg.redirect, ["follow", "error", "manual"]);
       if (msg.body.kind === "text") {
         init.body = msg.body.text;
       } else if (msg.body.kind === "json") {
@@ -487,6 +579,16 @@ export function attachFetch(app) {
       }
     }
   });
+}
+
+function applyOption(init, field, value, allowed) {
+  if (value === undefined || value === null) {
+    return;
+  }
+  if (!allowed.includes(value)) {
+    throw new Error("Invalid " + field + " value: " + value);
+  }
+  init[field] = value;
 }
 
 function base64ToBytes(b64) {
@@ -624,6 +726,9 @@ loadUser model =
         , body = Fetch.NoBody
         , responseType = Fetch.ExpectJson
         , timeoutMs = Just 5000
+        , credentials = Fetch.SameOriginCredentials
+        , cache = Fetch.DefaultCache
+        , redirect = Fetch.FollowRedirect
         , tag = Encode.string "user"
         }
     )
@@ -765,6 +870,9 @@ requestFor intent =
             , body = Fetch.NoBody
             , responseType = Fetch.ExpectJson
             , timeoutMs = Just 5000
+            , credentials = Fetch.SameOriginCredentials
+            , cache = Fetch.DefaultCache
+            , redirect = Fetch.FollowRedirect
             , tag = encodeIntent intent
             }
     in
@@ -1066,10 +1174,9 @@ port を含むモジュールはパッケージとして公開できないため
 ## 13. 今後の課題
 
 - 応答ストリーミングの規約追加と、購読側の表現
-- Request への credentials、cache、redirect の項目追加
 - 関数を保持する利便層の要否の判断。タグ方式の運用実績を見てから決める
 - 純粋な部分のパッケージ化。Fetch.elm のうち Ports へ依存しない部分を切り分け、通常のパッケージとして公開する
-- 通信規約の版管理の導入
+- 通信規約の版番号 2 以後の運用。項目の追加は欠落を既定値で解釈する互換を保ち、破壊的な変更の時点で版番号を上げる
 
 ## 14. まとめ
 

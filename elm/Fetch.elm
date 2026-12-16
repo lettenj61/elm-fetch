@@ -1,9 +1,12 @@
 module Fetch exposing
     ( Body(..)
+    , CacheMode(..)
+    , Credentials(..)
     , Error(..)
     , Outcome
     , Request
     , Response
+    , RedirectMode(..)
     , ResponseType(..)
     , cancel
     , decodeOutcome
@@ -23,6 +26,27 @@ type ResponseType
     | ExpectBytes
 
 
+type Credentials
+    = OmitCredentials
+    | SameOriginCredentials
+    | IncludeCredentials
+
+
+type CacheMode
+    = DefaultCache
+    | NoStoreCache
+    | ReloadCache
+    | NoCache
+    | ForceCache
+    | OnlyIfCachedCache
+
+
+type RedirectMode
+    = FollowRedirect
+    | ErrorOnRedirect
+    | ManualRedirect
+
+
 type Body
     = NoBody
     | TextBody String
@@ -37,6 +61,9 @@ type alias Request =
     , body : Body
     , responseType : ResponseType
     , timeoutMs : Maybe Int
+    , credentials : Credentials
+    , cache : CacheMode
+    , redirect : RedirectMode
     , tag : Encode.Value
     }
 
@@ -88,6 +115,7 @@ encodeRequest : Int -> Request -> Encode.Value
 encodeRequest id req =
     Encode.object
         [ ( "kind", Encode.string "request" )
+        , ( "v", Encode.int 1 )
         , ( "id", Encode.int id )
         , ( "tag", req.tag )
         , ( "method", Encode.string req.method )
@@ -96,6 +124,9 @@ encodeRequest id req =
         , ( "body", encodeBody req.body )
         , ( "responseType", Encode.string (responseTypeName req.responseType) )
         , ( "timeoutMs", Maybe.withDefault Encode.null (Maybe.map Encode.int req.timeoutMs) )
+        , ( "credentials", Encode.string (credentialsName req.credentials) )
+        , ( "cache", Encode.string (cacheName req.cache) )
+        , ( "redirect", Encode.string (redirectName req.redirect) )
         ]
 
 
@@ -127,6 +158,54 @@ encodeBody body =
                 [ ( "kind", Encode.string "bytes" )
                 , ( "base64", Encode.string base64 )
                 ]
+
+
+credentialsName : Credentials -> String
+credentialsName credentials =
+    case credentials of
+        OmitCredentials ->
+            "omit"
+
+        SameOriginCredentials ->
+            "same-origin"
+
+        IncludeCredentials ->
+            "include"
+
+
+cacheName : CacheMode -> String
+cacheName cache =
+    case cache of
+        DefaultCache ->
+            "default"
+
+        NoStoreCache ->
+            "no-store"
+
+        ReloadCache ->
+            "reload"
+
+        NoCache ->
+            "no-cache"
+
+        ForceCache ->
+            "force-cache"
+
+        OnlyIfCachedCache ->
+            "only-if-cached"
+
+
+redirectName : RedirectMode -> String
+redirectName redirect =
+    case redirect of
+        FollowRedirect ->
+            "follow"
+
+        ErrorOnRedirect ->
+            "error"
+
+        ManualRedirect ->
+            "manual"
 
 
 responseTypeName : ResponseType -> String

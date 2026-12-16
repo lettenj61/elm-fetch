@@ -97,6 +97,9 @@ loadUser model =
         , body = Fetch.NoBody
         , responseType = Fetch.ExpectJson
         , timeoutMs = Just 5000
+        , credentials = Fetch.SameOriginCredentials
+        , cache = Fetch.DefaultCache
+        , redirect = Fetch.FollowRedirect
         , tag = Encode.string "user"
         }
     )
