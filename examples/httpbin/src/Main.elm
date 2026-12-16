@@ -351,7 +351,16 @@ toLastResult title outcome =
     case outcome.result of
         Ok response ->
             { title = title
-            , statusLine = String.fromInt response.status ++ " " ++ response.statusText
+            , statusLine =
+                String.fromInt response.status
+                    ++ " "
+                    ++ response.statusText
+                    ++ (if response.redirected then
+                            "  (redirected to " ++ response.url ++ ")"
+
+                        else
+                            ""
+                       )
             , headers = response.headers
             , body = truncateBody response.body
             , bodyNote = bodyNote response.body

@@ -84,7 +84,7 @@ An incoming envelope has the following fields.
 - tag: a copy of the tag passed with the request
 - outcome: "response" or "failure"
 
-When outcome is "response", the envelope holds status, statusText, headers, and body. The body is a base64 string when responseType is "bytes", and a string otherwise. When outcome is "failure", the envelope holds errorKind and message. errorKind is one of "network", "timeout", "abort", or "invalid". invalid represents an error in the request itself, such as a duplicate id, invalid base64, or a body specified for a method that cannot have one, and is distinguished from a communication failure.
+When outcome is "response", the envelope holds status, statusText, headers, body, url, and redirected. url is the final URL after any redirects, and redirected says whether a redirect was followed. Both were added to protocol version 1 after step 1; the Elm decoder treats them as optional and falls back to an empty string and False, so envelopes from an older runtime still decode. The body is a base64 string when responseType is "bytes", and a string otherwise. When outcome is "failure", the envelope holds errorKind and message. errorKind is one of "network", "timeout", "abort", or "invalid". invalid represents an error in the request itself, such as a duplicate id, invalid base64, or a body specified for a method that cannot have one, and is distinguished from a communication failure.
 
 ### 5.3 Semantics of the Tag
 
@@ -102,7 +102,7 @@ The public types and functions are as follows. Their full text is collected in t
 - Credentials represents how credentials are sent. There are three: OmitCredentials, SameOriginCredentials, and IncludeCredentials
 - CacheMode represents how the cache is treated. There are six: DefaultCache, NoStoreCache, ReloadCache, NoCache, ForceCache, and OnlyIfCachedCache
 - RedirectMode represents how redirects are treated. There are three: FollowRedirect, ErrorOnRedirect, and ManualRedirect
-- Response is the record of a response. It holds status, statusText, headers, and body
+- Response is the record of a response. It holds status, statusText, headers, body, url, and redirected
 - Error is the classification of failures. There are five: NetworkError, Timeout, Aborted, InvalidInput, and BadEnvelope. InvalidInput represents errors on the requesting side, including duplicate ids. BadEnvelope is reserved for cases where the incoming envelope itself does not conform to the protocol
 - Outcome is the notification of completion. It holds id, tag, and result, where result is a Result of Error or Response
 - request takes an id and a Request and returns a Cmd
@@ -243,6 +243,8 @@ type alias Response =
     , statusText : String
     , headers : List ( String, String )
     , body : String
+    , url : String
+    , redirected : Bool
     }
 
 
@@ -428,11 +430,21 @@ resultDecoder =
 
 responseDecoder : Decode.Decoder Response
 responseDecoder =
-    Decode.map4 Response
+    Decode.map6 Response
         (Decode.field "status" Decode.int)
         (Decode.field "statusText" Decode.string)
         (Decode.field "headers" (Decode.list (Decode.map2 Tuple.pair (Decode.index 0 Decode.string) (Decode.index 1 Decode.string))))
         (Decode.field "body" Decode.string)
+        (optionalField "url" Decode.string "")
+        (optionalField "redirected" Decode.bool False)
+
+
+optionalField : String -> Decode.Decoder a -> a -> Decode.Decoder a
+optionalField name decoder fallback =
+    Decode.oneOf
+        [ Decode.field name decoder
+        , Decode.succeed fallback
+        ]
 
 
 errorDecoder : Decode.Decoder Error
@@ -559,6 +571,8 @@ export function attachFetch(app) {
         statusText: res.statusText,
         headers: Array.from(res.headers.entries()),
         body,
+        url: res.url,
+        redirected: res.redirected,
       });
     } catch (err) {
       const failure = timedOut

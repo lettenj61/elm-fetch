@@ -96,6 +96,8 @@ export function attachFetch(app) {
         statusText: res.statusText,
         headers: Array.from(res.headers.entries()),
         body,
+        url: res.url,
+        redirected: res.redirected,
       });
     } catch (err) {
       const failure = timedOut

@@ -84,6 +84,8 @@ suite =
                                     , ( "statusText", Encode.string "OK" )
                                     , ( "headers", Encode.list identity [ Encode.list Encode.string [ "content-type", "application/json" ] ] )
                                     , ( "body", Encode.string "{}" )
+                                    , ( "url", Encode.string "https://example.test/api/user" )
+                                    , ( "redirected", Encode.bool True )
                                     ]
                                 )
                     in
@@ -98,10 +100,36 @@ suite =
                                         , statusText = "OK"
                                         , headers = [ ( "content-type", "application/json" ) ]
                                         , body = "{}"
+                                        , url = "https://example.test/api/user"
+                                        , redirected = True
                                         }
                                     )
                         ]
                         outcome
+            , test "a response envelope from an older runtime decodes with default metadata" <|
+                \_ ->
+                    (Fetch.decodeOutcome
+                        (Encode.object
+                            [ ( "id", Encode.int 9 )
+                            , ( "tag", Encode.null )
+                            , ( "outcome", Encode.string "response" )
+                            , ( "status", Encode.int 404 )
+                            , ( "statusText", Encode.string "Not Found" )
+                            , ( "headers", Encode.list identity [] )
+                            , ( "body", Encode.string "" )
+                            ]
+                        )
+                    ).result
+                        |> Expect.equal
+                            (Ok
+                                { status = 404
+                                , statusText = "Not Found"
+                                , headers = []
+                                , body = ""
+                                , url = ""
+                                , redirected = False
+                                }
+                            )
             , test "failure envelopes map to their error kinds" <|
                 \_ ->
                     let
