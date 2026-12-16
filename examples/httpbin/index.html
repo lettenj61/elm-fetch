@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>elm-fetch httpbin demo</title>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="elm.js"></script>
+  <script type="module">
+    import { attachFetch } from "../../js/fetch-runtime.js";
+    const app = Elm.Main.init({ node: document.getElementById("app") });
+    attachFetch(app);
+  </script>
+</body>
+</html>

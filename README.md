@@ -12,6 +12,7 @@ Elm アプリケーションから、ブラウザの WHATWG Fetch API を型付�
 - `js/fetch-runtime.js` は、JavaScript 側のランタイムである
 - `examples/simple/` は、単一の要求と中断の例である
 - `examples/dashboard/` は、複数の要求の待ち合わせと依存の連鎖と再試行と一括中断の例である
+- `examples/httpbin/` は、現行APIだけで httpbin を叩く対話デモである。対応できないシナリオとその理由も画面に並べてあり、次の設計ラウンドへの入力になる
 
 ## 状態
 
