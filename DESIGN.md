@@ -97,7 +97,7 @@ With this approach, the Elm side does not need a table of pending requests. Corr
 The public types and functions are as follows. Their full text is collected in the code examples in section 9.
 
 - ResponseType represents how the response body is read. There are three: ExpectText, ExpectJson, and ExpectBytes. ExpectJson reads the body as a string, and interpretation as JSON is the application's responsibility. This is so that a decoding failure is not confused with a failure on the Fetch side
-- Body represents the kind of request body. There are four: NoBody, TextBody, JsonBody, and Base64Body
+- Body represents the kind of request body. There are five: NoBody, TextBody, JsonBody, Base64Body, and UrlEncodedBody. UrlEncodedBody holds a list of field name and value pairs and is sent as application/x-www-form-urlencoded
 - Request is the record specifying a request. It holds method, url, headers, body, responseType, timeoutMs, credentials, cache, redirect, and tag
 - Credentials represents how credentials are sent. There are three: OmitCredentials, SameOriginCredentials, and IncludeCredentials
 - CacheMode represents how the cache is treated. There are six: DefaultCache, NoStoreCache, ReloadCache, NoCache, ForceCache, and OnlyIfCachedCache
