@@ -25,7 +25,7 @@ Fourth, fetch's Promise is one-way asynchronous processing, and bridging it into
 
 The goals are as follows.
 
-- The main features of fetch are usable from a typed Elm API. Body kinds cover strings, JSON, and byte sequences, and cancellation and a timeout can be specified per request. FormData is a future extension
+- The main features of fetch are usable from a typed Elm API. Body kinds cover strings, JSON, byte sequences, and urlencoded form fields, and cancellation and a timeout can be specified per request. FormData, meaning multipart bodies with file parts, is a future extension
 - No implicit state is held on the Elm side. Using the library does not constrain the shape of the application's Model
 - The design does not force holding functions in the Model. Continuations are expressed as data
 - The JavaScript runtime is small enough to be read and audited in full
@@ -67,7 +67,7 @@ A request envelope has the following fields.
 - method: the string of the HTTP method
 - url: the string of the request destination
 - headers: an array of key-value pairs
-- body: a discriminated object for the body. Its kind is one of "none", "text", "json", or "bytes", and it holds the substance of the body in the corresponding field. Byte sequences are carried as base64 strings
+- body: a discriminated object for the body. Its kind is one of "none", "text", "json", "bytes", or "form", and it holds the substance of the body in the corresponding field. Byte sequences are carried as base64 strings, and a form holds its fields as an array of name and value pairs
 - responseType: one of "text", "json", or "bytes". Specifies how the response body is read
 - timeoutMs: the timeout in milliseconds. When null, there is no limit
 - credentials: one of "omit", "same-origin", or "include". When missing, it is interpreted as "same-origin", the browser default
@@ -97,7 +97,7 @@ With this approach, the Elm side does not need a table of pending requests. Corr
 The public types and functions are as follows. Their full text is collected in the code examples in section 9.
 
 - ResponseType represents how the response body is read. There are three: ExpectText, ExpectJson, and ExpectBytes. ExpectJson reads the body as a string, and interpretation as JSON is the application's responsibility. This is so that a decoding failure is not confused with a failure on the Fetch side
-- Body represents the kind of request body. There are four: NoBody, TextBody, JsonBody, and Base64Body
+- Body represents the kind of request body. There are five: NoBody, TextBody, JsonBody, Base64Body, and UrlEncodedBody. UrlEncodedBody holds a list of field name and value pairs and is sent as application/x-www-form-urlencoded
 - Request is the record specifying a request. It holds method, url, headers, body, responseType, timeoutMs, credentials, cache, redirect, and tag
 - Credentials represents how credentials are sent. There are three: OmitCredentials, SameOriginCredentials, and IncludeCredentials
 - CacheMode represents how the cache is treated. There are six: DefaultCache, NoStoreCache, ReloadCache, NoCache, ForceCache, and OnlyIfCachedCache
@@ -137,7 +137,7 @@ The runtime's responsibilities are as follows.
 - When a request arrives with the same id as one already in flight, it does not execute it and immediately returns a failure of classification invalid. This avoids the situation where, on a duplicate id, cancellation silently stops working
 - When timeoutMs is specified, the request is aborted once the time limit elapses, and the failure classification is timeout. An ordinary abort is abort, and an exception during fetch execution is network
 - Errors at the request assembly stage are returned with classification invalid. This covers failures to decode invalid base64, and specifying a body for a method that cannot have one
-- The request body is assembled according to its kind. For bytes, the base64 is converted back into a byte sequence. For json, if no Content-Type is specified, "application/json" is filled in
+- The request body is assembled according to its kind. For bytes, the base64 is converted back to a byte sequence. For json, if Content-Type is not specified, "application/json" is filled in. For form, the fields become a URLSearchParams body, and the browser fills in the urlencoded Content-Type
 - The response body is read according to responseType. For bytes, the byte sequence is converted to base64
 - The result is sent to fetchIn as an incoming envelope. The tag copies the value from the request envelope unchanged
 - credentials, cache, and redirect are validated and passed to the fetch arguments only when the envelope carries a value. A string outside the allowed set is returned as classification invalid, as an error at the assembly stage. An envelope missing the values is treated as one from before versioning was introduced, and left to the browser defaults
@@ -222,6 +222,7 @@ type Body
     | TextBody String
     | JsonBody Encode.Value
     | Base64Body String
+    | UrlEncodedBody (List ( String, String ))
 
 
 type alias Request =
@@ -329,6 +330,12 @@ encodeBody body =
             Encode.object
                 [ ( "kind", Encode.string "bytes" )
                 , ( "base64", Encode.string base64 )
+                ]
+
+        UrlEncodedBody fields ->
+            Encode.object
+                [ ( "kind", Encode.string "form" )
+                , ( "fields", Encode.list encodeHeader fields )
                 ]
 
 
@@ -525,6 +532,8 @@ export function attachFetch(app) {
         }
       } else if (msg.body.kind === "bytes") {
         init.body = base64ToBytes(msg.body.base64);
+      } else if (msg.body.kind === "form") {
+        init.body = new URLSearchParams(msg.body.fields);
       }
       if (
         init.body !== undefined &&
@@ -1182,7 +1191,7 @@ Third, contract tests through both sides. They pass an encoded request to the ru
 - Upload progress cannot be obtained. This is a limitation of fetch itself
 - Transferring large binaries is not suitable, because of the size increase of base64 and the conversion cost at the port
 - Response streaming is not supported. If it were extended, a form that adds fragment envelopes carrying an id as a kind of outcome and receives them on the subscription side would be consistent with the protocol
-- Assembling FormData can be handled by an extension that adds a list of fields as a kind of Body, but within the scope of this document JsonBody and TextBody substitute for it
+- Multipart FormData with file parts is not supported. Field-only forms are covered by UrlEncodedBody; file parts have no representation that can cross a port yet
 - Cancellation does not stop processing on the server side; it stops receiving the response
 
 ## 13. Future Work

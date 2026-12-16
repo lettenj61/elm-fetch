@@ -1,0 +1,15 @@
+{
+  "kind": "request",
+  "v": 1,
+  "id": 5,
+  "tag": "form",
+  "method": "POST",
+  "url": "https://example.test/api/form",
+  "headers": [],
+  "body": { "kind": "form", "fields": [["name", "elm"], ["kind", "demo app"]] },
+  "responseType": "json",
+  "timeoutMs": null,
+  "credentials": "same-origin",
+  "cache": "default",
+  "redirect": "follow"
+}
