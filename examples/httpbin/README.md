@@ -36,4 +36,4 @@ Each run reports its status line or error kind, response headers and body, and e
 
 ## What it deliberately does not fake
 
-The bottom of the page lists scenarios the current API cannot express, each with the missing piece: cross-origin cookies (no `credentials` field), redirect modes, cache / mode / referrer policy fields, form bodies, streaming responses, and real `Bytes` values on the Elm side. That list is the input for the next design round.
+The bottom of the page lists scenarios the current API cannot express, each with the missing piece: mode / referrer policy fields, form bodies, streaming responses, and real `Bytes` values on the Elm side. That list is the input for the next design round. Cross-origin cookies left the list in v0.3 step 1: `credentials` is now a Request field, although httpbin.org's CORS headers still do not allow a credentialed cross-origin demonstration from a browser.

@@ -27,12 +27,17 @@ export function attachFetch(app) {
 
     let init;
     try {
+      if (msg.v !== undefined && msg.v !== 1) {
+        throw new Error("Unsupported protocol version: " + msg.v);
+      }
       const headers = msg.headers.slice();
       init = {
         method: msg.method,
         headers,
-        credentials: "same-origin",
       };
+      applyOption(init, "credentials", msg.credentials, ["omit", "same-origin", "include"]);
+      applyOption(init, "cache", msg.cache, ["default", "no-store", "reload", "no-cache", "force-cache", "only-if-cached"]);
+      applyOption(init, "redirect", msg.redirect, ["follow", "error", "manual"]);
       if (msg.body.kind === "text") {
         init.body = msg.body.text;
       } else if (msg.body.kind === "json") {
@@ -111,6 +116,16 @@ export function attachFetch(app) {
       }
     }
   });
+}
+
+function applyOption(init, field, value, allowed) {
+  if (value === undefined || value === null) {
+    return;
+  }
+  if (!allowed.includes(value)) {
+    throw new Error("Invalid " + field + " value: " + value);
+  }
+  init[field] = value;
 }
 
 function base64ToBytes(b64) {

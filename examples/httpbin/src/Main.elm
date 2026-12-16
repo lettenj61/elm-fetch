@@ -94,6 +94,9 @@ baseRequest =
     , body = Fetch.NoBody
     , responseType = Fetch.ExpectJson
     , timeoutMs = Just 10000
+    , credentials = Fetch.SameOriginCredentials
+    , cache = Fetch.DefaultCache
+    , redirect = Fetch.FollowRedirect
     , tag = Encode.null
     }
 
@@ -226,14 +229,8 @@ scenarios =
 
 unsupported : List ( String, String )
 unsupported =
-    [ ( "Cookies across origins (/cookies, /cookies/set)"
-      , "The runtime fixes credentials to same-origin; there is no field to change it."
-      )
-    , ( "Redirect: manual or error handling"
-      , "fetch's redirect mode is not exposed in Request."
-      )
-    , ( "Cache / mode / referrer policy"
-      , "No corresponding fields in Request yet (listed as future work in DESIGN.md)."
+    [ ( "Mode / referrer policy"
+      , "Cache and redirect became Request fields in v0.3 step 1, but mode and referrerPolicy are still not exposed."
       )
     , ( "Form posts (application/x-www-form-urlencoded, FormData)"
       , "Body has no form variant; JSON and text are the only structured options."
