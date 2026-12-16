@@ -20,4 +20,4 @@ Elm アプリケーションから、ブラウザの WHATWG Fetch API を型付�
 
 ## 使い方の入口
 
-各 example のディレクトリで `elm make src/Main.elm --output=elm.js` とし、`index.html` から読み込む。配線の詳細は `DESIGN.md` の9節を参照のこと。
+各 example のディレクトリで `elm make src/Main.elm --output=elm.js` とし、`index.html` から読み込む。静的サーバは example のディレクトリではなくリポジトリのルートで起動すること。各 `index.html` は共有ランタイムを `../../js/fetch-runtime.js` として読み込むため、サーバのルートが example 側だとその要求が 404 になり、ブラウザが MIME タイプ空のモジュール読み込みエラーで止まる。配線の詳細は `DESIGN.md` の9節を参照のこと。

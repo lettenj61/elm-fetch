@@ -2,13 +2,23 @@
 
 An interactive demo that exercises the current elm-fetch API (v0.2) against [httpbin](https://httpbin.org). It is built only from the existing `Fetch` module: no library additions were made for this demo, so everything that works here works with the library as it stands today.
 
-Run it from this directory:
+Build it from this directory:
 
 ```sh
 elm make src/Main.elm --output=elm.js
 ```
 
-then serve this directory with any static file server and open `index.html`. The page needs network access to `https://httpbin.org`; the base URL field at the top can be pointed at another httpbin-compatible host.
+then start the static file server at the **repository root**, not in this directory, and open the example path under it:
+
+```sh
+# from the repository root
+python3 -m http.server 12345
+# open http://localhost:12345/examples/httpbin/
+```
+
+This matters because `index.html` imports the shared runtime as `../../js/fetch-runtime.js`. If the server root is this example directory, that import resolves to `/js/fetch-runtime.js` above the server root, the request 404s, and the browser blocks the module with an empty MIME type error. The same applies to the other examples.
+
+The page needs network access to `https://httpbin.org`; the base URL field at the top can be pointed at another httpbin-compatible host.
 
 ## What it covers
 
