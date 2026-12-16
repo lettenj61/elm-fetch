@@ -10,6 +10,7 @@ The core of the design: continuations are expressed as data (a tag), not as func
 - `ROADMAP.md` is the draft feature roadmap. Candidates are scored on four axes (demand, maturity, thinness of state, transfer overhead), with a working plan per version.
 - `elm/Ports.elm` is the port module, placed on the application side.
 - `elm/Fetch.elm` holds the type definitions and the encoding and decoding of envelopes.
+- `elm/Fetch/Builder.elm` is the optional convenience layer for building requests (per-method helpers and override functions). Copy it only if you want it.
 - `js/fetch-runtime.js` is the JavaScript runtime.
 - `js/perf-test.mjs` is the perf test for the base64 conversion. Run it with `node js/perf-test.mjs`; it checks correctness and reports the speed comparison against the pre-chunking baseline.
 - Tests live in `tests/` (Elm unit tests, runtime tests, and contract fixtures) and `js/runtime.test.mjs`; see `tests/README.md` for how to run each layer.
