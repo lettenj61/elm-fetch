@@ -1,0 +1,1 @@
+{"body":{"kind":"none"},"cache":"default","credentials":"same-origin","headers":[["Accept","application/json"]],"id":1,"kind":"request","method":"GET","redirect":"follow","responseType":"json","tag":"basic","timeoutMs":5000,"url":"https://example.test/api/user","v":1}
