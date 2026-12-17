@@ -13,6 +13,7 @@ next design round.
 import Browser
 import Dict exposing (Dict)
 import Fetch
+import Fetch.Builder as Builder
 import Html exposing (Html, button, div, h1, h2, input, li, p, pre, span, text, ul)
 import Html.Attributes exposing (disabled, style, value)
 import Html.Events exposing (onClick, onInput)
@@ -105,13 +106,15 @@ scenarios : List Scenario
 scenarios =
     [ { key = "get"
       , title = "GET /get — query and custom header echo"
-      , note = "Sends ?hello=elm&count=1 and an X-Demo header; httpbin echoes both back."
+      , note = "The URL and query are built with Fetch.Builder (withBaseUrl and withParams); httpbin echoes them back."
       , request =
             \base ->
-                { baseRequest
-                    | url = base ++ "/get?hello=elm&count=1"
-                    , headers = [ ( "Accept", "application/json" ), ( "X-Demo", "elm-fetch" ) ]
-                }
+                Builder.get "/get"
+                    |> Builder.withBaseUrl base
+                    |> Builder.withParams [ ( "hello", "elm" ), ( "count", "1" ) ]
+                    |> Builder.withHeader "Accept" "application/json"
+                    |> Builder.withHeader "X-Demo" "elm-fetch"
+                    |> Builder.expectJson
       }
     , { key = "post-json"
       , title = "POST /post — JSON body"

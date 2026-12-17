@@ -3,6 +3,7 @@ module Fetch.Builder exposing
     , withHeader, withHeaders, withBody, withTimeout
     , withCredentials, withCache, withRedirect
     , withTag, expectText, expectJson, expectBytes
+    , withBaseUrl, withParam, withParams
     )
 
 {-| Build `Fetch.Request` values without writing the full record.
@@ -20,6 +21,15 @@ Override only what a call site needs:
 
 This module is optional. Applications that only need the protocol can
 copy Fetch.elm and Ports.elm and skip this file.
+
+The URL helpers join a base URL and build query strings with
+percent-encoding, so call sites do not concatenate URLs by hand:
+
+    Fetch.Builder.get "/users"
+        |> Fetch.Builder.withBaseUrl "https://api.example.test/v1"
+        |> Fetch.Builder.withParams [ ( "lang", "ja" ), ( "q", "a b" ) ]
+    -- url is "https://api.example.test/v1/users?lang=ja&q=a%20b"
+
 
 -}
 
@@ -143,3 +153,148 @@ expectJson req =
 expectBytes : Fetch.Request -> Fetch.Request
 expectBytes req =
     { req | responseType = Fetch.ExpectBytes }
+
+
+-- URL HELPERS
+
+
+{-| Join a base URL with the request URL. An absolute request URL
+(starting with http:// or https://) is left unchanged. A single slash
+separates the two parts regardless of trailing or leading slashes.
+-}
+withBaseUrl : String -> Fetch.Request -> Fetch.Request
+withBaseUrl base req =
+    { req | url = joinUrl base req.url }
+
+
+joinUrl : String -> String -> String
+joinUrl base url =
+    if String.startsWith "http://" url || String.startsWith "https://" url then
+        url
+
+    else
+        let
+            trimmedBase =
+                stripTrailingSlashes base
+        in
+        if trimmedBase == "" then
+            url
+
+        else if String.startsWith "/" url then
+            trimmedBase ++ url
+
+        else
+            trimmedBase ++ "/" ++ url
+
+
+stripTrailingSlashes : String -> String
+stripTrailingSlashes str =
+    if String.endsWith "/" str then
+        stripTrailingSlashes (String.dropRight 1 str)
+
+    else
+        str
+
+
+{-| Add one query parameter. The key and value are percent-encoded. -}
+withParam : String -> String -> Fetch.Request -> Fetch.Request
+withParam key value req =
+    withParams [ ( key, value ) ] req
+
+
+{-| Add query parameters, after any query string the URL already has. -}
+withParams : List ( String, String ) -> Fetch.Request -> Fetch.Request
+withParams params req =
+    { req | url = addParams params req.url }
+
+
+addParams : List ( String, String ) -> String -> String
+addParams params url =
+    case params of
+        [] ->
+            url
+
+        _ ->
+            let
+                separator =
+                    if String.contains "?" url then
+                        "&"
+
+                    else
+                        "?"
+
+                query =
+                    params
+                        |> List.map (\( key, value ) -> percentEncode key ++ "=" ++ percentEncode value)
+                        |> String.join "&"
+            in
+            url ++ separator ++ query
+
+
+{-| Percent-encode one query component. Unreserved characters
+(A-Z, a-z, 0-9, and - _ . ~) pass through; everything else becomes
+UTF-8 %XX sequences. A space becomes %20.
+-}
+percentEncode : String -> String
+percentEncode str =
+    str
+        |> String.toList
+        |> List.concatMap encodeChar
+        |> String.concat
+
+
+encodeChar : Char -> List String
+encodeChar char =
+    if isUnreserved char then
+        [ String.fromChar char ]
+
+    else
+        Char.toCode char
+            |> utf8Bytes
+            |> List.map (\byte -> "%" ++ hexByte byte)
+
+
+isUnreserved : Char -> Bool
+isUnreserved char =
+    Char.isAlphaNum char
+        || char == '-'
+        || char == '_'
+        || char == '.'
+        || char == '~'
+
+
+utf8Bytes : Int -> List Int
+utf8Bytes code =
+    if code < 0x80 then
+        [ code ]
+
+    else if code < 0x0800 then
+        [ 0xC0 + (code // 64)
+        , 0x80 + modBy 64 code
+        ]
+
+    else if code < 0x10000 then
+        [ 0xE0 + (code // 4096)
+        , 0x80 + modBy 64 (code // 64)
+        , 0x80 + modBy 64 code
+        ]
+
+    else
+        [ 0xF0 + (code // 262144)
+        , 0x80 + modBy 64 (code // 4096)
+        , 0x80 + modBy 64 (code // 64)
+        , 0x80 + modBy 64 code
+        ]
+
+
+hexByte : Int -> String
+hexByte byte =
+    let
+        digit n =
+            if n < 10 then
+                String.fromInt n
+
+            else
+                String.fromChar (Char.fromCode (Char.toCode 'A' + n - 10))
+    in
+    digit (byte // 16) ++ digit (modBy 16 byte)
